@@ -23,7 +23,7 @@
       "name": "12.z",
       "matrix": true,
       "node24": true,
-      "latest": "2c11038f061ec35524fd1df6c756e3c837b83eda"
+      "latest": "3e18d72887eff9eca665c630ece5b9575facac21"
     },
     {
       "owner": "jellyfin",
@@ -32,7 +32,7 @@
       "name": "master",
       "matrix": true,
       "node24": true,
-      "latest": "7a551eb9e6f9844d01cea692b1eafdcc56cca705"
+      "latest": "4be956da2fe0ae51e3f4192579ab5edc2611ca55"
     }
   ],
   "releases": [
