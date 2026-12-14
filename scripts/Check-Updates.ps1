@@ -7,7 +7,8 @@ file, You can obtain one at https://mozilla.org/MPL/2.0/.
 $versions = Get-Content -Path ./versions.json | ConvertFrom-Json
 
 $updates = @()
-$causeOfUpdateLabel = "### Cause of the update\n"
+$webReleaseTagName = ""
+$webPrereleaseTagName = ""
 
 $versions.commits | ForEach-Object {
     $commit = $_
@@ -26,7 +27,10 @@ $versions.commits | ForEach-Object {
     $commit.latest = $response.sha
 
     if ($newCommits) {
-        $updates += "New commit to $($commit.ref) https://github.com/$($commit.owner)/$($commit.repo)/commit/$($commit.latest)\n>$($response.commit.message.replace("`n", "\n"))"
+        # Real newlines are used here on purpose: the label is later serialised with ConvertTo-Json,
+        # which takes care of escaping quotes, backslashes and line breaks in commit messages.
+        $quotedMessage = ($response.commit.message -split "\r?\n" | ForEach-Object { "> $_" }) -join "`n"
+        $updates += "New commit to $($commit.ref) https://github.com/$($commit.owner)/$($commit.repo)/commit/$($commit.latest)`n$quotedMessage"
     }
 }
 
@@ -62,12 +66,26 @@ $versions.releases | ForEach-Object {
     if ($newPreRelease) {
         $updates += "New $($release.repo) prerelease"
     }
+
+    if ($release.default -eq $true) {
+        $webReleaseTagName = $release.latest
+        $webPrereleaseTagName = $release.latestPre
+    }
 }
 
 if ($updates.Length -gt 0) {
-    $causeOfUpdateLabel += $updates | Join-String -Separator "\n"
+    $causeOfUpdateLabel = "### Cause of the update`n" + ($updates -join "`n")
+
+    # Inputs for the build workflow, built as a single-line JSON document so that arbitrary text
+    # (e.g. a commit message containing double quotes) can't produce invalid JSON in the workflow.
+    $dispatchInputs = [ordered]@{
+        rawMarkdown          = $causeOfUpdateLabel
+        webReleaseTagName    = $webReleaseTagName
+        webPrereleaseTagName = $webPrereleaseTagName
+    } | ConvertTo-Json -Compress
+
     Add-Content -Path $Env:GITHUB_OUTPUT -Value "triggerBuild=true"
-    Add-Content -Path $Env:GITHUB_OUTPUT -Value "causeOfUpdateLabel=$causeOfUpdateLabel"
+    Add-Content -Path $Env:GITHUB_OUTPUT -Value "dispatchInputs=$dispatchInputs"
 }
 else {
     Add-Content -Path $Env:GITHUB_OUTPUT -Value "triggerBuild=false"
@@ -120,8 +138,6 @@ $versions.releases | Where-Object { $_.matrix -eq $true } | ForEach-Object {
             artifact_name = "Jellyfin-prerelease"
             node24        = $true
         }
-        Add-Content -Path $Env:GITHUB_OUTPUT -Value "webReleaseTagName=$($release.latest)"
-        Add-Content -Path $Env:GITHUB_OUTPUT -Value "webPrereleaseTagName=$($release.latestPre)"
     } else {
         $matrixTask = [pscustomobject]@{
             tag           = $release.latest
