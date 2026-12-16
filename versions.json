@@ -32,7 +32,7 @@
       "name": "master",
       "matrix": true,
       "node24": true,
-      "latest": "99d92403ca8eb2ef2863848c995de62b4f1830ac"
+      "latest": "fc3db856cbee0394e1b271d917a3c4a14c39bf95"
     }
   ],
   "releases": [
